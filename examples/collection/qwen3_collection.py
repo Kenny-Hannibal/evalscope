@@ -25,4 +25,4 @@ schema = CollectionSchema(name='Qwen3', datasets=[
 # get the mixed data
 mixed_data = WeightedSampler(schema).sample(100000000)  # set a large number to ensure all datasets are sampled
 # dump the mixed data to a jsonl file
-dump_jsonl_data(mixed_data, 'outputs/qwen3_test.jsonl')
+dump_jsonl_data(mixed_data, './benchmark/qwen3_test.jsonl')

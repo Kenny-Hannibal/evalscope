@@ -128,12 +128,24 @@ def dump_jsonl_data(data_list, jsonl_file, dump_mode=DumpMode.OVERWRITE):
     # Convert non-serializable types to serializable ones
     data_list = convert_normal_types(data_list)
 
+    # Clean special line terminators (U+2028, U+2029) that can cause editor warnings
+    data_list = clean_special_line_terminators(data_list)
+
     if dump_mode == DumpMode.OVERWRITE:
         dump_mode = 'w'
     elif dump_mode == DumpMode.APPEND:
         dump_mode = 'a'
     with jsonl.open(jsonl_file, mode=dump_mode) as writer:
         writer.write_all(data_list)
+    
+    # Clean special line terminators from the written file
+    # This is necessary because jsonlines may preserve these characters in JSON strings
+    with open(jsonl_file, 'rb') as f:
+        content = f.read()
+    cleaned_content = content.replace(b'\xe2\x80\xa8', b'\n').replace(b'\xe2\x80\xa9', b'\n')
+    if cleaned_content != content:
+        with open(jsonl_file, 'wb') as f:
+            f.write(cleaned_content)
 
 
 def jsonl_to_csv(jsonl_file, csv_file):
@@ -439,6 +451,21 @@ def convert_normal_types(obj):
         return tuple(convert_normal_types(item) for item in obj)
     elif isinstance(obj, os.PathLike):
         return str(obj)
+    else:
+        return obj
+
+
+def clean_special_line_terminators(obj):
+    """Recursively clean Line Separator (U+2028) and Paragraph Separator (U+2029) from strings."""
+    if isinstance(obj, str):
+        # Replace Line Separator (U+2028) and Paragraph Separator (U+2029) with newline
+        return obj.replace('\u2028', '\n').replace('\u2029', '\n')
+    elif isinstance(obj, dict):
+        return {key: clean_special_line_terminators(value) for key, value in obj.items()}
+    elif isinstance(obj, list):
+        return [clean_special_line_terminators(item) for item in obj]
+    elif isinstance(obj, tuple):
+        return tuple(clean_special_line_terminators(item) for item in obj)
     else:
         return obj
 
